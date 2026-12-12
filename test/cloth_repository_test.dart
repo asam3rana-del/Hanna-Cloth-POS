@@ -9,6 +9,7 @@ import 'package:ah_developer_kiryana_store/db/cloth_repository.dart';
 import 'package:ah_developer_kiryana_store/db/product_repository.dart';
 import 'package:ah_developer_kiryana_store/db/sale_repository.dart';
 import 'package:ah_developer_kiryana_store/models/cloth.dart';
+import 'package:ah_developer_kiryana_store/models/product.dart';
 import 'package:ah_developer_kiryana_store/services/session.dart';
 
 /// Cloth module ka asli DB par test: design banana, barcode, rate, naam badalna, gaz sale, exchange, best sellers.

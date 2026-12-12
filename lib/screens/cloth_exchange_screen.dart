@@ -278,13 +278,13 @@ class _ClothExchangeScreenState extends State<ClothExchangeScreen> {
 
   Widget _option(AppPalette p, ClothVariant v, {required bool showArticle}) {
     final sel = _new?.product.barcode == v.product.barcode;
+    // Utni miqdaar maujood honi chahiye jitni wapas aa rahi hai.
+    final need = _old?.qty ?? 1;
     final out = v.stock < need - 0.0001;
     final label = [
       if (showArticle || v.color.isEmpty) clothVariantName(v.design, '', brand: v.brand),
       if (v.color.isNotEmpty) v.color,
     ].join(' ');
-    // Utni miqdaar maujood honi chahiye jitni wapas aa rahi hai.
-    final need = _old?.qty ?? 1;
     return ChoiceChip(
       selected: sel,
       onSelected: out ? null : (_) => setState(() => _new = v),
