@@ -8,7 +8,8 @@ import '../utils/loc.dart';
 import 'cloth_article_screen.dart';
 
 /// Cloth stock report: (1) kaunse design ke kaunse rang khatam / kam hain — mangwane ki list,
-/// (2) kapre (Lawn, Cotton…) ke hisaab se kul suits / gaz / meter aur maal ki qeemat.
+/// (2) kapre (Lawn, Cotton…) ke hisaab se kul suits / gaz / meter aur maal ki qeemat,
+/// (3) pichhle 30 din mein sab se zyada bikne wale designs / rang.
 class ClothStockReportScreen extends StatefulWidget {
   const ClothStockReportScreen({super.key});
 
@@ -18,6 +19,7 @@ class ClothStockReportScreen extends StatefulWidget {
 
 class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
   List<ClothArticle>? _all;
+  List<ClothSales> _sales = const [];
   String _kind = '';
 
   @override
@@ -28,7 +30,16 @@ class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
 
   Future<void> _load() async {
     final v = await ClothRepository.instance.articles();
-    if (mounted) setState(() => _all = v);
+    var sales = const <ClothSales>[];
+    try {
+      sales = await ClothRepository.instance.sales(days: 30);
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _all = v;
+        _sales = sales;
+      });
+    }
   }
 
   @override
@@ -36,7 +47,7 @@ class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
     final p = ThemeManager.palette;
     final all = _all;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         backgroundColor: p.bg,
         appBar: AppBar(
@@ -44,12 +55,15 @@ class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
           foregroundColor: Colors.white,
           title: Text(Loc.t('Cloth Stock Report', 'کپڑا سٹاک رپورٹ')),
           bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             indicatorColor: Colors.white,
             tabs: [
               Tab(text: Loc.t('To order', 'منگوانا ہے')),
               Tab(text: Loc.t('By fabric', 'کپڑے وار')),
+              Tab(text: Loc.t('Best sellers', 'زیادہ بکنے والے')),
             ],
           ),
         ),
@@ -78,6 +92,7 @@ class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
                   child: TabBarView(children: [
                     _toOrder(p, all.where((a) => _kind.isEmpty || a.kind == _kind).toList()),
                     _byFabric(p, all.where((a) => _kind.isEmpty || a.kind == _kind).toList()),
+                    _best(p),
                   ]),
                 ),
               ]),
@@ -198,6 +213,74 @@ class _ClothStockReportScreenState extends State<ClothStockReportScreen> {
                     style: TextStyle(fontSize: 12, color: p.textMuted)),
               ],
             ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _best(AppPalette p) {
+    final list = _sales.where((x) => _kind.isEmpty || x.variant.kind == _kind).toList();
+    if (list.isEmpty) {
+      return Center(
+          child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(Loc.t('No cloth sales in the last 30 days', 'پچھلے 30 دن میں کپڑے کی کوئی سیل نہیں'),
+            textAlign: TextAlign.center, style: TextStyle(color: p.textMuted)),
+      ));
+    }
+    // Design war jama, zyada raqam pehle.
+    final byArticle = <String, List<ClothSales>>{};
+    for (final x in list) {
+      (byArticle[x.variant.articleKey] ??= []).add(x);
+    }
+    double amt(List<ClothSales> g) => g.fold(0.0, (s, x) => s + x.amount);
+    double qty(List<ClothSales> g) => g.fold(0.0, (s, x) => s + x.qty);
+    final groups = byArticle.values.toList()..sort((a, b) => amt(b).compareTo(amt(a)));
+    final suits = list.where((x) => !x.variant.isFabric).fold(0.0, (s, x) => s + x.qty);
+    final gaz = list.where((x) => x.variant.isFabric).fold(0.0, (s, x) => s + x.qty);
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 6, 12, 24), children: [
+        Text(
+          [
+            Loc.t('Last 30 days', 'پچھلے 30 دن'),
+            if (suits > 0) '${fmtQty(suits)} ${Loc.t('suits', 'سوٹ')}',
+            if (gaz > 0) '${fmtQty(gaz)} ${Loc.t('gaz / meter', 'گز / میٹر')}',
+            'Rs ${fmtQty(amt(list).roundToDouble())}',
+          ].join('  •  '),
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.textMuted),
+        ),
+        const SizedBox(height: 10),
+        for (final (i, g) in groups.indexed)
+          Card(
+            color: p.cardWhite,
+            elevation: 0,
+            margin: const EdgeInsets.only(bottom: 8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
+            child: ListTile(
+              onTap: () async {
+                await Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => ClothArticleScreen(articleKey: g.first.variant.articleKey)));
+                _load();
+              },
+              leading: CircleAvatar(
+                backgroundColor: i < 3 ? p.teal : p.fieldFill,
+                child: Text('${i + 1}', style: TextStyle(color: i < 3 ? Colors.white : p.textDark, fontWeight: FontWeight.w900)),
+              ),
+              title: Text(clothVariantName(g.first.variant.design, '', brand: g.first.variant.brand),
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(
+                (g.toList()..sort((a, b) => b.qty.compareTo(a.qty)))
+                    .take(6)
+                    .map((x) => '${x.variant.color.isEmpty ? '—' : x.variant.color}: ${fmtQty(x.qty)}')
+                    .join('   '),
+              ),
+              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('${fmtQty(qty(g))} ${Loc.t(g.first.variant.unit, ClothUnit.urdu(g.first.variant.unit))}',
+                    style: TextStyle(fontWeight: FontWeight.w900, color: p.teal)),
+                Text('Rs ${fmtQty(amt(g).roundToDouble())}', style: TextStyle(fontSize: 12, color: p.textMuted)),
+              ]),
+            ),
           ),
       ]),
     );

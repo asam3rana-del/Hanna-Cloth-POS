@@ -42,7 +42,11 @@ Future<Uint8List> buildLabelsPdf(List<LabelJob> jobs, LabelSize size, {String sh
   pw.Widget sticker(LabelJob j, double w, double h) {
     final name = j.product.name.trim();
     final urdu = UrduPdf.widget(name, fontSize: nameSize, argb: 0xFF000000, bold: true);
-    final price = labelPrice(j.price);
+    // Than ka sticker: rate fi gaz / meter ("Rs 450/gaz"), taake gahak ko poore than ki qeemat na lage.
+    final unit = j.product.unit.trim();
+    final perUnit = j.product.isFractionalUnit() && unit.isNotEmpty ? '/$unit' : '';
+    final base = labelPrice(j.price);
+    final price = base.isEmpty ? '' : '$base$perUnit';
     return pw.Container(
       width: w,
       height: h,

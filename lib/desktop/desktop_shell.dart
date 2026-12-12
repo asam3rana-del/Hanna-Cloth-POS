@@ -9,6 +9,7 @@ import '../screens/backup_export_screen.dart';
 import '../screens/cash_screen.dart';
 import '../screens/label_print_screen.dart';
 import '../screens/cloth_articles_screen.dart';
+import '../screens/cloth_exchange_screen.dart';
 import '../screens/cloth_stock_report_screen.dart';
 import '../screens/daily_bills_screen.dart';
 import '../screens/day_book_screen.dart';
@@ -176,6 +177,8 @@ class _DesktopShellState extends State<DesktopShell> {
       _NavItem('parties', 'Customers & Suppliers', 'گاہک اور سپلائر', Icons.people_outline,
           () => const PartyDashboardScreen()),
       _NavItem('articles', 'Cloth Designs', 'کپڑے کے ڈیزائن', Icons.checkroom_outlined, () => const ClothArticlesScreen()),
+      if (role == 'admin')
+        _NavItem('exchange', 'Suit Exchange', 'سوٹ تبدیلی', Icons.swap_horiz, () => const ClothExchangeScreen()),
       _NavItem('sizes', 'Cloth Stock', 'کپڑا سٹاک', Icons.assessment_outlined, () => const ClothStockReportScreen()),
       _NavItem('labels', 'Barcode Stickers', 'بارکوڈ اسٹیکر', Icons.qr_code_2, () => const LabelPrintScreen()),
       _NavItem('items', 'Items', 'آئٹمز', Icons.list_alt, () => const ItemsScreen()),

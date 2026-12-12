@@ -95,15 +95,81 @@ class _ClothArticleScreenState extends State<ClothArticleScreen> {
     final s = double.tryParse(sale.text.trim());
     final w = double.tryParse(wholesale.text.trim());
     final r = double.tryParse(reorder.text.trim());
-    cost.dispose();
-    sale.dispose();
-    wholesale.dispose();
-    reorder.dispose();
+    // Controllers dispose nahi: dialog band hone ki animation abhi inhein istemal kar rahi hoti hai.
     if (ok != true) return;
     final n = await ClothRepository.instance.updatePrices(a, cost: c, salePrice: s, wholesalePrice: w, reorderLevel: r);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(Loc.t('$n items updated', '$n آئٹم اپڈیٹ'))));
     _load();
+  }
+
+  /// Design ka naam / brand / kapra / piece / than ki lambai (sab rangon par). Qism aur unit nahi badalti.
+  Future<void> _editInfo(ClothArticle a) async {
+    final design = TextEditingController(text: a.design);
+    final brand = TextEditingController(text: a.brand);
+    final fabric = TextEditingController(text: a.fabric);
+    final than = TextEditingController(text: _fmt(a.thanLength));
+    var pieces = a.pieces.isEmpty ? clothPieces[1] : a.pieces;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(Loc.t('Design details', 'ڈیزائن کی تفصیل')),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                  controller: design,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(labelText: Loc.t('Design no. / name', 'ڈیزائن نمبر / نام'))),
+              TextField(
+                  controller: brand,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(labelText: Loc.t('Brand / mill', 'برانڈ / مل'))),
+              TextField(
+                  controller: fabric,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(labelText: Loc.t('Fabric', 'کپڑا'))),
+              const SizedBox(height: 10),
+              if (a.isFabric)
+                TextField(
+                  controller: than,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  decoration: InputDecoration(
+                      labelText: Loc.t('1 than =', '1 تھان ='), suffixText: Loc.t(a.unit, ClothUnit.urdu(a.unit))),
+                )
+              else
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final pc in clothPieces)
+                    ChoiceChip(label: Text(pc), selected: pieces == pc, onSelected: (_) => setD(() => pieces = pc)),
+                ]),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(Loc.t('Cancel', 'منسوخ'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(Loc.t('Save', 'محفوظ کریں'))),
+          ],
+        ),
+      ),
+    );
+    final d = design.text.trim(), b = brand.text.trim(), f = fabric.text.trim();
+    final len = double.tryParse(than.text.trim()) ?? 0;
+    // Controllers dispose nahi: dialog band hone ki animation abhi inhein istemal kar rahi hoti hai.
+    if (ok != true || !mounted) return;
+    try {
+      final n = await ClothRepository.instance
+          .updateArticleInfo(a, design: d, brand: b, fabric: f, pieces: pieces, thanLength: len);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(Loc.t('$n items updated', '$n آئٹم اپڈیٹ'))));
+      final key = clothArticleKey(d, b);
+      if (key != widget.articleKey) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ClothArticleScreen(articleKey: key)));
+      } else {
+        _load();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   @override
@@ -127,10 +193,13 @@ class _ClothArticleScreenState extends State<ClothArticleScreen> {
               PopupMenuButton<String>(
                 onSelected: (v) {
                   if (v == 'rate') _editPrices(a);
+                  if (v == 'info') _editInfo(a);
                   if (v == 'add') _push(ClothArticleFormScreen(existing: a));
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'rate', child: Text(Loc.t('Rate for all colors', 'سب رنگوں کا ریٹ'))),
+                  PopupMenuItem(
+                      value: 'info', child: Text(Loc.t('Edit name / brand / fabric', 'نام / برانڈ / کپڑا تبدیل کریں'))),
                   PopupMenuItem(value: 'add', child: Text(Loc.t('Add colors', 'رنگ شامل کریں'))),
                 ],
               ),

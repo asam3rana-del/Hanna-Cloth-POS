@@ -26,6 +26,7 @@ import 'label_print_screen.dart';
 import 'cloth_article_form_screen.dart';
 import 'cloth_article_screen.dart';
 import 'cloth_articles_screen.dart';
+import 'cloth_exchange_screen.dart';
 import 'cloth_stock_report_screen.dart';
 import '../db/cloth_repository.dart';
 import '../models/cloth.dart';
@@ -531,6 +532,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _Action('Cloth Stock', 'کپڑا سٹاک', 'Colors to order, stock by fabric', 'منگوانے والے رنگ، کپڑے وار سٹاک', Icons.assessment_outlined,
           p.flatAmberBg, p.flatAmberFg,
           open: () => const ClothStockReportScreen()),
+      if (Session.isAdmin)
+        _Action('Suit\nExchange', 'سوٹ\nتبدیلی', 'Return a suit, give another color', 'سوٹ واپس، دوسرا رنگ دیں',
+            Icons.swap_horiz, p.flatTealBg, p.flatTealFg,
+            open: () => const ClothExchangeScreen()),
       _Action('Barcode\nStickers', 'بارکوڈ\nاسٹیکر', 'Print suit / than labels', 'سائز لیبل پرنٹ', Icons.qr_code_2, p.flatBlueBg,
           p.flatBlueFg,
           open: () => const LabelPrintScreen()),

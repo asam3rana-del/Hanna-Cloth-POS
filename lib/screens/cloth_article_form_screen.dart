@@ -91,7 +91,7 @@ class _ClothArticleFormScreenState extends State<ClothArticleFormScreen> {
   TextEditingController _qtyCtrl(String color) => _qty.putIfAbsent(color, TextEditingController.new);
   TextEditingController _thanCtrl(String color) => _thans.putIfAbsent(color, TextEditingController.new);
 
-  bool _exists(String color) => _ex?.cell(color) != null;
+  bool _exists(String color) => _ex?.colors.any((c) => c.toLowerCase() == color.toLowerCase()) ?? false;
 
   String get _u => _fabricKind ? _unit : ClothUnit.suit;
   String _uLabel() => Loc.t(_u, ClothUnit.urdu(_u));
@@ -144,6 +144,33 @@ class _ClothArticleFormScreenState extends State<ClothArticleFormScreen> {
       for (final c in _colorList)
         if (!_exists(c) && _openingFor(c) > 0) c: _openingFor(c),
     };
+    if (_ex == null) {
+      final dup = await ClothRepository.instance.existing(draft.design, draft.brand);
+      if (!mounted) return;
+      if (dup != null) {
+        if (dup.kind != draft.kind) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(Loc.t(
+                  '"${dup.title}" already exists as ${ClothKind.english(dup.kind)} — use another design no.',
+                  '"${dup.title}" پہلے سے ${ClothKind.urdu(dup.kind)} ہے — دوسرا ڈیزائن نمبر رکھیں'))));
+          return;
+        }
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(Loc.t('Design already exists', 'ڈیزائن پہلے سے موجود ہے')),
+            content: Text(Loc.t(
+                '"${dup.title}" already has ${dup.variants.length} color item(s). Add only the NEW colors to it? (Existing colors and their stock stay as they are.)',
+                '"${dup.title}" میں پہلے سے ${dup.variants.length} رنگ ہیں۔ صرف نئے رنگ اس میں شامل کریں؟ (پرانے رنگ اور ان کا سٹاک ویسا ہی رہے گا۔)')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(Loc.t('Cancel', 'منسوخ'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(Loc.t('Add new colors', 'نئے رنگ شامل کریں'))),
+            ],
+          ),
+        );
+        if (go != true || !mounted) return;
+      }
+    }
     setState(() => _saving = true);
     try {
       final made = await ClothRepository.instance.createArticle(draft, opening: opening);

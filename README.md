@@ -13,9 +13,11 @@ Base: Hanna Shoe POS (shoe size x color ki jagah kapre ke design / rang, than / 
   sale gaz / meter mein (2.5 gaz bhi — `gaz` / `meter` fractional units hain). Rate fi gaz / meter.
 - **Design screen:** har rang ka stock (laal = khatam, peela = kam), than ho to "3 than 12 gaz"; rang dabayein to
   barcode, sticker, item edit aur "kitne gaz = kitne paise" hisaab. Saare rangon ka rate ek saath; baad mein naye rang.
-- **Cloth Stock Report:** kaunse design ke kaunse rang mangwane hain, aur kapre (Lawn, Cotton…) ke hisaab se kul
-  suits / gaz / meter aur maal ki qeemat.
-- **Barcode stickers:** suit par har suit ka, than par har rang ka ek sticker.
+- **Cloth Stock Report:** kaunse design ke kaunse rang mangwane hain, kapre (Lawn, Cotton…) ke hisaab se kul
+  suits / gaz / meter aur maal ki qeemat, aur 30 din ke best sellers.
+- **Suit Exchange** (Admin): bill se ek suit wapas, doosra rang / design nayi bill par; screen farq batati hai.
+- **Edit design:** naam / brand / kapra / piece / than ki lambai baad mein bhi (barcode aur stock wahi).
+- **Barcode stickers:** suit par har suit ka, than par har rang ka ek sticker (rate "Rs 450/gaz").
 - **Roz subah notification:** "X rang khatam" — tap par Cloth Stock Report.
 - Dashboard: aaj ki sale, stock mein suits aur gaz, khatam rang; "Colors to order" board; Cloth House Control grid.
 - Baqi wahi: sale / return, purchase, parties (khata), expenses, workers, day book, reports, backup, cloud sync,
@@ -23,7 +25,7 @@ Base: Hanna Shoe POS (shoe size x color ki jagah kapre ke design / rang, than / 
 
 Design ki maloomat har item ke `searchTag` mein `cloth|design|color|kind|brand|fabric|pieces|thanLength` ki shakal mein
 hai (cloud sync aur backup mein pehle se jata hai — nayi table / migration nahi). Item edit screen par ye tag band hai.
-Code: `lib/models/cloth.dart`, `lib/db/cloth_repository.dart`, `lib/screens/cloth_*.dart`, test `test/cloth_test.dart`.
+Code: `lib/models/cloth.dart`, `lib/db/cloth_repository.dart`, `lib/screens/cloth_*.dart`, tests `test/cloth_test.dart` + `test/cloth_repository_test.dart` (asli DB). Dukaan wale ke liye guide: `docs/CLOTH_GUIDE.md`.
 
 License (offline, device-bound, Ed25519 + 7 din trial): `docs/LICENSE_GUIDE.md`. Is app ki **apni** key hai (prefix `HCL1`),
 Shoe / Bakery wali key yahan nahi chalti. Private key `hanna_cloth_license_private.key` repo mein kabhi na daalein.
