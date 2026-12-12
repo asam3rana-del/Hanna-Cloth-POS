@@ -90,6 +90,8 @@ jobs:
   build-ios:
     name: Build iOS (unsigned)
     needs: analyze-test
+    # Cloth POS: iOS abhi zaroori nahi (sirf Android + Windows). Dobara chahiye ho to ye line hata dein.
+    if: ${{ false }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
