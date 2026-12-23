@@ -36,3 +36,12 @@ Har key `licenses_issued.csv` mein likhi jati hai (private key wale folder mein)
   (Data backup se restore hota hai, license nahi — license device ka hai.)
 - Phone ki date peeche ki gayi ho to app ruk jati hai ("tareekh ghalat hai") jab tak sahi date na lagayein.
 - Format: `HCL1.<payload>.<signature>` — payload mein device, shop, plan, issue date, expiry (khali = lifetime).
+
+## Phone se license (GitHub Actions)
+1. Ek dafa: repo › Settings › Secrets and variables › Actions › New repository secret
+   — Name `HANNA_LICENSE_PRIVATE_KEY`, Value = private key ki woh ek line (`hanna_cloth_license_private.key` ka matn).
+2. Har customer: Actions › **Issue License** › Run workflow › Device ID, dukaan ka naam, muddat › Run.
+3. Run khatam hone par us ka **Summary** kholein — `HCL1.…` license key wahan hai, customer ko bhej dein.
+
+Private key logs mein kabhi nahi dikhti. Repo public ho to run ka Summary (license key + dukaan ka naam) bhi public hota
+hai; license sirf usi device par chalti hai, magar dukaan ke naam chhupane hon to repo private kar dein.

@@ -1,0 +1,85 @@
+name: Issue License
+
+# Phone se license banayein: Actions > Issue License > Run workflow > Device ID, dukaan ka naam, muddat.
+# Private key repo mein nahi — sirf secret HANNA_LICENSE_PRIVATE_KEY mein (GitHub use logs mein *** se chhupata hai).
+# License key run ke Summary mein aati hai. License sirf usi device par chalti hai jis ka Device ID diya.
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: 'Device ID (app ki License screen se, jaise HB7K-2M9Q-X4TZ)'
+        required: true
+        type: string
+      shop:
+        description: 'Dukaan ka naam'
+        required: false
+        type: string
+        default: ''
+      duration:
+        description: 'Muddat'
+        required: true
+        type: choice
+        default: '1 saal (365 din)'
+        options:
+          - '1 mahina (30 din)'
+          - '3 mahine (90 din)'
+          - '6 mahine (180 din)'
+          - '1 saal (365 din)'
+          - 'Lifetime'
+          - 'Khaas tareekh tak (neeche likhein)'
+      until:
+        description: 'Khaas tareekh (YYYY-MM-DD) — sirf "Khaas tareekh tak" par'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    name: Issue license
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Make license
+        env:
+          PRIVATE_KEY: ${{ secrets.HANNA_LICENSE_PRIVATE_KEY }}
+          DEVICE: ${{ inputs.device }}
+          SHOP: ${{ inputs.shop }}
+          DURATION: ${{ inputs.duration }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRIVATE_KEY}" ]; then
+            echo "::error::Secret HANNA_LICENSE_PRIVATE_KEY nahi mila. Settings > Secrets > Actions mein daalein."
+            exit 1
+          fi
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$PRIVATE_KEY" > "$work/key"
+          case "$DURATION" in
+            Lifetime) span=(--lifetime) ;;
+            Khaas*) span=(--until "$UNTIL") ;;
+            *) days="$(printf '%s' "$DURATION" | sed -E 's/.*\(([0-9]+) din\).*/\1/')"; span=(--days "$days") ;;
+          esac
+          out="$(node tools/license/hanna_license.js issue --key "$work/key" --device "$DEVICE" --shop "$SHOP" "${span[@]}")"
+          echo "$out" | sed -n '1,4p'
+          license="$(echo "$out" | tail -n 1)"
+          case "$license" in HCL1.*) ;; *) echo "::error::License nahi bani"; exit 1 ;; esac
+          {
+            echo "## Hanna Cloth POS — License"
+            echo
+            echo '```'
+            echo "$out" | sed -n '1,4p'
+            echo '```'
+            echo
+            echo "**License key (customer ko bhejein):**"
+            echo
+            echo '```'
+            echo "$license"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
