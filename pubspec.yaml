@@ -1,7 +1,7 @@
 name: ah_developer_kiryana_store
 description: "Hanna Cloth POS — cloth house (unstitched suits + than / gaz) point of sale (Android + iOS + Windows) by Hanna Solutions."
 publish_to: 'none'
-version: 1.0.4+1
+version: 1.0.5+1
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
