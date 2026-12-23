@@ -2,7 +2,7 @@
 
 Cloth house (kapre ki dukaan) ka executive POS: Android + iPad/iOS + Windows. Hanna Software Series ki **alag app**:
 Android / iOS `com.hannasolutions.cloth`, Windows data `%APPDATA%\Hanna Solutions\Hanna Cloth POS`,
-installer `HannaClothPOS-Setup-<version>.exe` (apna AppId). Series ki baqi apps ke saath ek hi phone / PC par chal sakti hai.
+installer `HannaCloth-Setup.exe` (apna AppId). Series ki baqi apps ke saath ek hi phone / PC par chal sakti hai.
 Base: Hanna Shoe POS (shoe size x color ki jagah kapre ke design / rang, than / gaz).
 
 ## Cloth modules
@@ -58,7 +58,7 @@ Shoe / Bakery wali key yahan nahi chalti. Private key `hanna_cloth_license_priva
 - `pubspec.lock` repo mein hai; CI lock check karta hai.
 
 ## Windows (PC)
-- Artifact: `HannaClothPOS-Setup-<version>.exe` (installer) aur `Hanna-Cloth-POS-windows.zip` (portable).
+- Artifact: `HannaCloth-Setup.exe` (installer) aur `Hanna-Cloth-POS-windows.zip` (portable).
 - VC++ runtime bundle, Windows 10/11 64-bit, admin ki zaroorat nahi, ek waqt mein ek hi app (DB mehfooz).
 - Data `%APPDATA%\Hanna Solutions\Hanna Cloth POS` — uninstall / update par nahi mitta; naam **kabhi na badlein**.
 - PC par: sidebar menu, text size (Ctrl + / −), shortcuts (F1). Bluetooth printer / notifications / background sync nahi.

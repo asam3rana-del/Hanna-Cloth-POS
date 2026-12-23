@@ -43,6 +43,14 @@ else
   cat android/gradle/wrapper/gradle-wrapper.properties
 fi
 echo "android.suppressUnsupportedCompileSdk=$TARGET_SDK" >> android/gradle.properties
+# Maven Central / Gradle plugin portal kabhi kabhi pal bhar ko jawab nahi dete ("Could not resolve ...",
+# "Repository ... is disabled due to earlier error") — poori build fail. Zyada intezar + dobara koshish (Hanna POS jaisa).
+grep -q 'internal.repository.max.retries' android/gradle.properties || cat >> android/gradle.properties <<'PROPS'
+systemProp.org.gradle.internal.http.connectionTimeout=120000
+systemProp.org.gradle.internal.http.socketTimeout=120000
+systemProp.org.gradle.internal.repository.max.retries=8
+systemProp.org.gradle.internal.repository.initial.backoff=2000
+PROPS
 
 # Phase 12 (Print & Scan): Bluetooth printer + camera permissions. `flutter create` manifest mein
 # yeh nahi hoti; sirf tab jodo jab pehle se na hon.
@@ -195,7 +203,8 @@ for f in android/app/src/main/res/values/styles.xml android/app/src/main/res/val
 done
 
 # --- Background sync (SyncKeepAlive / flutter_foreground_task): app minimize hone par bhi sync chale. ---
-for perm in FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC POST_NOTIFICATIONS WAKE_LOCK; do
+# REQUEST_INSTALL_PACKAGES: app ke andar update ki APK install (lib/services/app_update.dart).
+for perm in FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC POST_NOTIFICATIONS WAKE_LOCK REQUEST_INSTALL_PACKAGES; do
   if ! grep -q "android.permission.$perm\"" "$MANIFEST"; then
     sed -i "0,/<manifest[^>]*>/s//&\n    <uses-permission android:name=\"android.permission.$perm\" \/>/" "$MANIFEST"
   fi
@@ -302,6 +311,16 @@ class MainActivity : FlutterFragmentActivity() {
         setupUsbChannel(flutterEngine)
         setupBtChannel(flutterEngine)
         setupWaChannel(flutterEngine)
+        // App update download ke dauran Dashboard par back: app band nahi, sirf peeche (lib/services/app_update.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ah_developer/app")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "moveToBack") {
+                    moveTaskToBack(true)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
     }
 
     // ---- USB thermal printer (Kotlin PrinterHelper USB hissa: host mode, bulk OUT endpoint). Plugin nahi. ----

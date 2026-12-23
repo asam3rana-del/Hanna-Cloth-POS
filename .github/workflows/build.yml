@@ -13,6 +13,15 @@ on:
         description: 'Flutter version (khali = neeche wala FLUTTER_VERSION). Naya version aazmane ke liye e.g. 3.50.x'
         required: false
         default: ''
+      publish_update:
+        description: 'Build green ho to customers ko update bhejo (hanna-updates release + hanna-cloth.json khud). Pehle khud test karke tick karein.'
+        type: boolean
+        required: false
+        default: false
+      update_notes:
+        description: 'Update mein kya naya hai (customers ko dialog mein dikhega)'
+        required: false
+        default: ''
       accept_new_lockfile:
         description: 'pubspec.yaml badla hai aur nayi pubspec.lock abhi commit nahi hui: is run mein lock check skip (artifact "pubspec-lock" download karke commit karein)'
         type: boolean
@@ -259,6 +268,31 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      # Gradle Plugin Portal kabhi Kotlin ki POM theek nahi deta ("Could not parse POM … plugins.gradle.org",
+      # "Could not find kotlin-stdlib") — Flutter ka apna gradle build bhi fail. Har build (Flutter ka bhi) ko
+      # Maven Central / Google pehle dikhao; Portal sirf aakhri raasta.
+      - name: Gradle repos (Maven Central pehle)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/hanna-repos.gradle <<'GRADLE'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  mavenCentral()
+                  google()
+                  gradlePluginPortal()
+              }
+          }
+          allprojects {
+              buildscript {
+                  repositories {
+                      mavenCentral()
+                      google()
+                  }
+              }
+          }
+          GRADLE
+          cat ~/.gradle/init.d/hanna-repos.gradle
+
       # App icon: Hanna Software Series ka Cloth icon (app_icon/hanna_cloth_icon.svg se bane PNG).
       # Purane phones: mipmap-*/ic_launcher.png. Android 8+: adaptive icon (cognac background + H/juta foreground).
       - name: Set Android app icon (Hanna Cloth)
@@ -272,7 +306,7 @@ jobs:
 
       # Har build ka versionCode badhta hai, taake Android use update maane.
       # Gradle signing passwords System.getenv() se padhta hai, isliye yahan bhi env zaroori hai.
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -283,7 +317,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
       # Google Play sirf Android App Bundle (.aab) leta hai. Wahi signing key (upload key) se.
-      - run: flutter build appbundle --release --build-number=${{ github.run_number }}
+      - run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -403,7 +437,7 @@ jobs:
           }
           Select-String -Path $rc -Pattern 'CompanyName|ProductName|FileDescription'
 
-      - run: flutter build windows --release
+      - run: flutter build windows --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}
 
       # Naye PC par "VCRUNTIME140_1.dll / MSVCP140.dll was not found" na aaye:
       # Visual C++ 2015-2022 runtime DLLs exe ke saath hi rakh do (app-local deployment, Flutter docs wala tareeqa).
@@ -470,7 +504,7 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath Hanna-Cloth-POS-windows.zip
 
-      # Asaan install: HannaPOS-Setup-<version>.exe — Start menu + Desktop shortcut, admin ki zaroorat nahi,
+      # Asaan install: HannaCloth-Setup.exe — Start menu + Desktop shortcut, admin ki zaroorat nahi,
       # update ke waqt data (AppData) mehfooz. Inno Setup windows-2022 runner par pehle se hota hai.
       - name: Build Windows installer (Inno Setup)
         shell: pwsh
@@ -485,13 +519,94 @@ jobs:
           }
           $src = (Resolve-Path build/windows/x64/runner/Release).Path
           $out = Join-Path $PWD 'installer_out'
-          & $iscc "/DAppVersion=$ver" "/DSourceDir=$src" "/DOutDir=$out" windows_assets/installer.iss
+          & $iscc "/DAppVersion=$ver.${{ github.run_number }}" "/DSourceDir=$src" "/DOutDir=$out" windows_assets/installer.iss
           if ($LASTEXITCODE -ne 0) { Write-Error "Inno Setup fail ($LASTEXITCODE)" }
+          # App ke andar update (lib/services/app_update.dart) download ke baad yahi SHA-256 milati hai.
+          Get-FileHash (Join-Path $out 'HannaCloth-Setup.exe') -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLower() } |
+            Set-Content (Join-Path $out 'sha256.txt')
           Get-ChildItem $out
+          Get-Content (Join-Path $out 'sha256.txt')
 
       - uses: actions/upload-artifact@v7
         with:
           name: windows-build
           path: |
             Hanna-Cloth-POS-windows.zip
-            installer_out/HannaClothPOS-Setup-*.exe
+            installer_out/HannaCloth-Setup.exe
+
+      # publish-update job ke liye (Setup + sha256).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: |
+            installer_out/HannaCloth-Setup.exe
+            installer_out/sha256.txt
+
+  # ---------------------------------------------------------------- customers ko update (khud)
+  # Run workflow mein "publish_update" tick ho aur Android + Windows build green hon to:
+  #   1. asam3rana-del/hanna-updates mein release "cloth-<run>" (app-release.apk + HannaCloth-Setup.exe)
+  #   2. hanna-cloth.json mein android / windows ka naya build, link, sha256 aur notes
+  # Phir 6 ghante mein (ya About > "Check for update" par) sab apps ko "Naya update" — mobile par APK, PC par Setup.
+  # Ek dafa: repo secret UPDATES_TOKEN (fine-grained token, sirf hanna-updates, Contents: Read and write) —
+  # series ki baqi apps wala token hi chal jata hai. Chahein to hanna-updates mein haath se bhi bhej sakte hain (docs/UPDATES.md).
+  publish-update:
+    name: Publish update (hanna-updates)
+    needs: [build-android, build-windows]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_update }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+      UPDATES_REPO: asam3rana-del/hanna-updates
+      BUILD: ${{ github.run_number }}
+      NOTES: ${{ inputs.update_notes }}
+    steps:
+      - name: Token check
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::UPDATES_TOKEN secret nahi mila (Settings > Secrets > Actions). docs/UPDATES.md dekhein."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: android-apk
+          path: dist
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-installer
+          path: dist
+
+      - name: Release banao (APK + Setup)
+        run: |
+          ls -la dist
+          gh release create "cloth-$BUILD" --repo "$UPDATES_REPO" --title "Hanna Cloth build $BUILD" --notes "$NOTES" \
+            dist/app-release.apk dist/HannaCloth-Setup.exe
+
+      - name: hanna-cloth.json badlo
+        run: |
+          set -e
+          SHA_FILE=$(gh api "repos/$UPDATES_REPO/contents/hanna-cloth.json" --jq .sha 2>/dev/null || echo "")
+          export WIN_SHA=$(tr -d ' \r\n' < dist/sha256.txt)
+          export APK_SHA=$(sha256sum dist/app-release.apk | cut -d' ' -f1)
+          python3 - <<'PY'
+          import json, os
+          b = int(os.environ["BUILD"]); repo = os.environ["UPDATES_REPO"]; notes = os.environ.get("NOTES", "")
+          base = f"https://github.com/{repo}/releases/download/cloth-{b}/"
+          data = {
+            "android": {"version": f"1.0.{b}", "build": b, "url": base + "app-release.apk",
+                        "sha256": os.environ["APK_SHA"], "notes": notes},
+            "windows": {"version": f"1.0.{b}", "build": b, "url": base + "HannaCloth-Setup.exe",
+                        "sha256": os.environ["WIN_SHA"], "notes": notes},
+            "min_build": 0,
+          }
+          open("hanna-cloth.json", "w").write(json.dumps(data, indent=2) + "\n")
+          PY
+          cat hanna-cloth.json
+          CONTENT=$(base64 -w0 hanna-cloth.json)
+          if [ -n "$SHA_FILE" ]; then
+            gh api -X PUT "repos/$UPDATES_REPO/contents/hanna-cloth.json" -f message="hanna-cloth build-$BUILD" -f content="$CONTENT" -f sha="$SHA_FILE" > /dev/null
+          else
+            gh api -X PUT "repos/$UPDATES_REPO/contents/hanna-cloth.json" -f message="hanna-cloth build-$BUILD" -f content="$CONTENT" > /dev/null
+          fi
+          echo "Update published: Hanna Cloth build-$BUILD"
