@@ -31,6 +31,8 @@ import '../widgets/premium_widgets.dart';
 import '../widgets/unit_dialog.dart';
 import '../theme/theme_manager.dart';
 import '../widgets/contact_pick_button.dart';
+import 'cloth_article_form_screen.dart';
+import '../models/cloth.dart' show clothFabrics;
 
 /// Mirrors PurchaseActivity.kt.
 ///
@@ -626,6 +628,36 @@ class _PurchaseScreenState extends State<PurchaseScreen> with WidgetsBindingObse
     _itemFocus.requestFocus();
   }
 
+  /// Naya design (rangon ke saath) -> bill ki lines. Wahi rang + wahi rate pehle se ho to qty barh jati hai.
+  void _addArticleLines(List<PurchaseLine>? lines) {
+    if (lines == null || lines.isEmpty || !mounted) return;
+    setState(() {
+      for (final l in lines) {
+        final i = _lines.indexWhere(
+            (x) => x.barcode == l.barcode && x.unit == l.unit && (x.rate - l.rate).abs() < 0.001 && x.retailRate == l.retailRate);
+        if (i >= 0) {
+          final old = _lines[i];
+          final q = old.qty + l.qty;
+          _lines[i] = PurchaseLine(
+            itemName: old.itemName,
+            barcode: old.barcode,
+            qty: q,
+            unit: old.unit,
+            rate: old.rate,
+            amount: q * old.rate,
+            retailRate: old.retailRate,
+            wholesaleRate: old.wholesaleRate,
+            shopkeeperRate: old.shopkeeperRate,
+          );
+        } else {
+          _lines.add(l);
+        }
+      }
+    });
+    _saveDraftSoon();
+    _toast(Loc.t('${lines.length} colors added', '${lines.length} رنگ شامل'));
+  }
+
   void _editLine(int i) {
     final l = _lines[i];
     final p = l.barcode == null ? null : _products.where((x) => x.barcode == l.barcode).firstOrNull;
@@ -679,6 +711,18 @@ class _PurchaseScreenState extends State<PurchaseScreen> with WidgetsBindingObse
   /// Kotlin openAddProductDialog(): purchase ke beech mein naya product (naam, unit, retail, wholesale).
   /// Cost isi purchase se banti hai; stock isi bill ke save par lagta hai.
   Future<void> _promptAddProduct(String prefillName) async {
+    // Pehle poora article form: article no., brand, category, rang, size aur khareede hue adad seedha bill mein.
+    // "Saada item" (polish, moze ...) chunein to khali list aati hai aur neeche wala chhota form khulta hai.
+    {
+      final cost = _mainRate, sale = _mainRetail;
+      final lines = await ClothArticleFormScreen.openForPurchase(context, name: prefillName, cost: cost, sale: sale);
+      if (lines == null || !mounted) return;
+      if (lines.isNotEmpty) {
+        setState(_clearItemEntry);
+        _addArticleLines(lines);
+        return;
+      }
+    }
     final nameCtrl = TextEditingController(text: prefillName);
     final tagCtrl = TextEditingController();
     final categoryCtrl = TextEditingController(text: 'General');
@@ -701,6 +745,10 @@ class _PurchaseScreenState extends State<PurchaseScreen> with WidgetsBindingObse
         if (n.isNotEmpty && !categoryNames.any((e) => e.toLowerCase() == n.toLowerCase())) categoryNames.add(n);
       }
     } catch (_) {}
+    // Tayyar qismen bhi (sirf apni banai hui nahi).
+    for (final c in clothFabrics) {
+      if (!categoryNames.any((e) => e.toLowerCase() == c.toLowerCase())) categoryNames.add(c);
+    }
     var unit = unitNames.contains(_selectedUnit) ? _selectedUnit : unitNames.first;
     var secondaryUnit = 'None';
     var secondaryQty = 0.0;
